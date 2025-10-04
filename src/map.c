@@ -1,81 +1,61 @@
-#include"constants.h"
-#include"map.h"
+#include "map.h"
 
-#include <string.h>
 #include <stdlib.h>
+#include <string.h>
 
-ui hash(const char* key, int size) {
-  /*
-  DJB2 algorithm
-  */
-  ul hash = 5381;
-  int c;
-  while ((c = *key++)) {
-      hash = ((hash << 5) + hash) + c; // hash * 33 + c
+static size_t hash(const char *key, size_t size) {
+  /* DJB2: hash * 33 + c */
+  unsigned long h = 5381;
+  unsigned char c;
+  while ((c = (unsigned char)*key++)) {
+    h = ((h << 5) + h) + c;
   }
-  return hash % size;
+  return h % size;
 }
 
-Map mapCreate(int size){
+Map mapCreate(size_t size) {
+  if (size == 0) size = 1;
   Map map = malloc(sizeof(map_t));
+  if (map == NULL) return NULL;
   map->size = size;
-  map->table = malloc(sizeof(Cell) * size);
-
-  for(int i = 0; i<size; i++){
-    map->table[i] = NULL;
+  map->table = calloc(size, sizeof(Cell));
+  if (map->table == NULL) {
+    free(map);
+    return NULL;
   }
-
   return map;
 }
 
-void mapInsert(Map map, char* key, Addr value){
-  ui index = hash(key, map->size);
-  Cell newCell = malloc(sizeof(cell_t));
-  newCell->key = key;
-  newCell->address = value;
-  newCell->next = NULL;
-
-  if(map->table[index] == NULL){
-    map->table[index] = newCell;
-  }else{
-    Cell current = map->table[index];
-    Cell prev = NULL;
-    while(current != NULL){
-      if(strcmp(current->key, key) == 0){
-        current->address = value;
-        free(newCell->address);
-        free(newCell);
-        return;
-      }
-      prev = current;
-      current = current->next;
-    }
-    prev->next = newCell;
+bool mapInsert(Map map, const char *key, Addr value) {
+  size_t index = hash(key, map->size);
+  for (Cell c = map->table[index]; c != NULL; c = c->next) {
+    if (strcmp(c->key, key) == 0) return false;
   }
-
+  Cell cell = malloc(sizeof(cell_t));
+  if (cell == NULL) return false;
+  cell->key = key;
+  cell->address = value;
+  cell->next = map->table[index];
+  map->table[index] = cell;
+  return true;
 }
-Addr mapGet(Map map, const char* key){
-  ui index = hash(key, map->size);
-  Cell current = map->table[index];
-  while(current != NULL){
-    if(strcmp(current->key, key) == 0){
-      return current->address;
-    }
-    current = current->next;
-  }
 
+Addr mapGet(const map_t *map, const char *key) {
+  size_t index = hash(key, map->size);
+  for (Cell c = map->table[index]; c != NULL; c = c->next) {
+    if (strcmp(c->key, key) == 0) return c->address;
+  }
   return NULL;
 }
-void mapFree(Map map){
-  /*
-  In this free I only free the variables not used in other applications
-  */
-  for(int i = 0; i<map->size; i++){
-    Cell current = map->table[i];
-    while(current != NULL){
-      Cell aux = current;
-      current = current->next;
-      free(aux);
+
+void mapFree(Map map) {
+  if (map == NULL) return;
+  for (size_t i = 0; i < map->size; i++) {
+    Cell c = map->table[i];
+    while (c != NULL) {
+      Cell next = c->next;
+      free(c);
+      c = next;
     }
   }
   free(map->table);

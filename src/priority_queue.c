@@ -1,166 +1,57 @@
-#include<stdlib.h>
-#include<stdio.h>
-#include"priority_queue.h"
+#include "priority_queue.h"
 
-int getAncestor(PQ pq, int pos){
-  int ancestor = (pos-1)/2;
-  return (ancestor >= 0) ? ancestor : -1;
+/* a ranks after b: larger distance, or same distance and larger item. */
+static inline bool worse(const pq_entry_t *a, const pq_entry_t *b) {
+  return a->distance > b->distance || (a->distance == b->distance && a->item > b->item);
 }
 
-int getLeft(PQ pq, int pos, ul size){
-  int left = 2*pos+1;
-  return (left < size) ? left :  -1;
+static inline void swap(pq_entry_t *a, pq_entry_t *b) {
+  pq_entry_t t = *a;
+  *a = *b;
+  *b = t;
 }
 
-int getRight(PQ pq, int pos, ul size){
-  int right = 2*pos+2;
-  return (right < size) ? right : -1;
+static void siftDown(pq_entry_t *d, size_t pos, size_t size) {
+  for (;;) {
+    size_t left = 2 * pos + 1, right = left + 1, top = pos;
+    if (left < size && worse(&d[left], &d[top])) top = left;
+    if (right < size && worse(&d[right], &d[top])) top = right;
+    if (top == pos) return;
+    swap(&d[pos], &d[top]);
+    pos = top;
+  }
 }
 
-Node nodeNew(Addr address, double distance){
-  Node node = malloc(sizeof(node_t));
-  node->address = address;
-  node->distance = distance;
-
-  return node;
+static void siftUp(pq_entry_t *d, size_t pos) {
+  while (pos > 0) {
+    size_t parent = (pos - 1) / 2;
+    if (!worse(&d[pos], &d[parent])) return;
+    swap(&d[pos], &d[parent]);
+    pos = parent;
+  }
 }
 
-PQ pqNew(ul sizeMax){
-  PQ pq = malloc(sizeof(priority_queue_t));
+void pqInit(pq_t *pq, pq_entry_t *buffer, size_t capacity) {
+  pq->data = buffer;
   pq->size = 0;
-  pq->capacity = sizeMax;
-  pq->queue = malloc(sizeof(Node)*(sizeMax+1));
-  for(int i = 0; i<sizeMax+1; i++){
-    pq->queue[i] = NULL;
-  }
-
-  return pq;
+  pq->capacity = capacity;
 }
 
-void pqInsert(PQ pq, Addr address, double distance){
-  ul pos = pq->size;
-  pq->queue[pos] = nodeNew(address, distance);
-  int ancestor = getAncestor(pq, pos);
-  Node aux;
-  while(ancestor != -1 && pq->queue[ancestor]->distance < pq->queue[pos]->distance){
-    aux = pq->queue[ancestor];
-    pq->queue[ancestor] = pq->queue[pos];
-    pq->queue[pos] = aux;
-    pos = ancestor;
-    ancestor = getAncestor(pq, pos);
-  }
-  aux = NULL;
-  pq->size++;
-  if(pq->size > pq->capacity){
-    Node nd = pqRemove(pq);
-    free(nd);
+void pqOffer(pq_t *pq, long item, double distance) {
+  pq_entry_t e = {item, distance};
+  if (pq->size < pq->capacity) {
+    pq->data[pq->size] = e;
+    siftUp(pq->data, pq->size++);
+  } else if (pq->capacity > 0 && worse(&pq->data[0], &e)) {
+    pq->data[0] = e;
+    siftDown(pq->data, 0, pq->size);
   }
 }
 
-Node pqRemove(PQ pq){
-  Node nd = pq->queue[0];
-  pq->queue[0] = pq->queue[pq->size -1];
-  pq->queue[pq->size -1] = NULL;
-  pq->size--;
-  int pos = 0;
-  int tst;
-  int left = getLeft(pq, pos, pq->size);
-  int right = getRight(pq, pos, pq->size);
-  Node aux;
-  while(left != -1 || right != -1){
-    if(right == -1){
-      tst = left;
-    }else if(left == -1){
-      tst = right;
-    }else if(pq->queue[right]->distance > pq->queue[left]->distance){
-      tst = right;
-    }else{
-      tst = left;
-    }
-    if(pq->queue[pos]->distance < pq->queue[tst]->distance){
-      aux = pq->queue[pos];
-      pq->queue[pos] = pq->queue[tst];
-      pq->queue[tst] = aux;
-      pos = tst;
-    }else{
-      break;
-    }
-    left = getLeft(pq, pos, pq->size);
-    right = getRight(pq, pos, pq->size);
-  }
-  aux = NULL;
-
-  return nd;
-}
-
-void pqHeapfy(PQ pq, ul root, ul size){
-  int pos = root;
-  int tst;
-  int left = getLeft(pq, pos, size);
-  int right = getRight(pq, pos, size);
-  Node aux;
-  while(left != -1 || right != -1){
-    if(right == -1){
-      tst = left;
-    }else if(left == -1){
-      tst = right;
-    }else if(pq->queue[right]->distance > pq->queue[left]->distance){
-      tst = right;
-    }else{
-      tst = left;
-    }
-    if(pq->queue[pos]->distance < pq->queue[tst]->distance){
-      aux = pq->queue[pos];
-      pq->queue[pos] = pq->queue[tst];
-      pq->queue[tst] = aux;
-      pos = tst;
-    }else{
-      break;
-    }
-    left = getLeft(pq, pos, size);
-    right = getRight(pq, pos, size);
-  }
-  aux = NULL;
-}
-
-void pqHeapSort(PQ pq){
-  int t = pq->size;
-  Node aux;
-  while(t>0){
-    aux = pq->queue[t-1];
-    pq->queue[t-1] = pq->queue[0];
-    pq->queue[0] = aux;
-    t -=1;
-    pqHeapfy(pq, 0, t);
+void pqSortAscending(pq_t *pq) {
+  /* Heapsort: repeatedly move the worst to the end of the shrinking heap. */
+  for (size_t n = pq->size; n > 1; n--) {
+    swap(&pq->data[0], &pq->data[n - 1]);
+    siftDown(pq->data, 0, n - 1);
   }
 }
-
-void pqDump(PQ pq){
-  pqHeapSort(pq);
-  for(int i = 0; i<pq->size; i++){
-    printAddress(pq->queue[i]->address);
-    printf(" (%.3lf)", pq->queue[i]->distance);
-    printf("\n");
-  }
-}
-
-void pqDestroy(PQ pq){
-  /*
-   Free only the Node pointers, Address is used by other applications
-  */
-  for(ul i = 0; i<pq->size; i++){
-    free(pq->queue[i]);
-  }
-  free(pq->queue);
-  free(pq);
-}
-
-
-
-
-
-
-
-
-
-
