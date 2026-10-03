@@ -4,7 +4,7 @@
 #ifndef MAP_H
 #define MAP_H
 
-typedef struct{
+typedef struct cell_t {
   char * key;
   Addr address;
   struct cell_t * next; // point to the next cell in case of colision
