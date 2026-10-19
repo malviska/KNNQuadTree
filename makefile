@@ -20,7 +20,7 @@ SAN_LIB  := $(filter-out $(OBJ_DIR)/san/main.o,$(SAN_OBJS))
 
 TARGET := $(BIN_DIR)/knn
 
-.PHONY: all test clean
+.PHONY: all test bench gen clean
 
 all: $(TARGET)
 
@@ -29,6 +29,25 @@ $(TARGET): $(OBJS) | $(BIN_DIR)
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+# ---- benchmark and data generator (optimized, not sanitized) ----
+
+$(OBJ_DIR)/bench.o: bench/bench.c | $(OBJ_DIR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+$(OBJ_DIR)/gen.o: tools/gen.c | $(OBJ_DIR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+$(BIN_DIR)/bench: $(LIB_OBJS) $(OBJ_DIR)/bench.o | $(BIN_DIR)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BIN_DIR)/gen: $(OBJ_DIR)/gen.o | $(BIN_DIR)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
+
+bench: $(BIN_DIR)/bench
+	./$(BIN_DIR)/bench
+
+gen: $(BIN_DIR)/gen
 
 # ---- tests ----
 
@@ -56,4 +75,5 @@ $(OBJ_DIR) $(OBJ_DIR)/san $(BIN_DIR):
 clean:
 	rm -rf $(OBJ_DIR) $(BIN_DIR)
 
--include $(OBJS:.o=.d) $(SAN_OBJS:.o=.d) $(OBJ_DIR)/san/test_knn.d
+-include $(OBJS:.o=.d) $(SAN_OBJS:.o=.d) $(OBJ_DIR)/san/test_knn.d \
+         $(OBJ_DIR)/bench.d $(OBJ_DIR)/gen.d
