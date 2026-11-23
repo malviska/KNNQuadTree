@@ -1,5 +1,7 @@
 # KNNQuadTree
 
+[![CI](https://github.com/malviska/KNNQuadTree/actions/workflows/ci.yml/badge.svg)](https://github.com/malviska/KNNQuadTree/actions/workflows/ci.yml)
+
 A k-nearest-neighbor search engine in C11, built on a point quadtree. It
 indexes an address base and answers "which *k* active charging points are
 closest to here?" while points are switched on and off, with no
