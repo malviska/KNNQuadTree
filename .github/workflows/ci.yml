@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.cc }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    env:
+      CC: ${{ matrix.cc }}
+      CFLAGS: -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build
+        run: make all bin/bench bin/gen
+
+      - name: Unit and end-to-end tests (ASan + UBSan)
+        run: make test
+
+      - name: Benchmark smoke run (fails if any result differs from brute force)
+        run: ./bin/bench 10000 100000
+
+      - name: CLI on generated data
+        run: |
+          ./bin/gen 50000 5000 ci
+          ./bin/knn -b ci.base -e ci.ev > ci.out
+          test "$(grep -c '^C ' ci.out)" -gt 0

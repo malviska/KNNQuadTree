@@ -1,9 +1,12 @@
+# Address bases and event files (large; generate them with tools/gen)
 *.base
 *.ev
 *.out
 *.csv
 *.pdf
-naive
-smv
-obj/*
-bin/*
+!tests/data/*.base
+!tests/data/*.ev
+!tests/data/*.out
+
+obj/
+bin/

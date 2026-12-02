@@ -1,45 +1,35 @@
-#include<stdbool.h>
 #ifndef ADDRESS_H
 #define ADDRESS_H
 
-typedef long addr_index;
-typedef long addr_ne;
-typedef long addr_nw;
-typedef long addr_se;
-typedef long addr_sw;
+#include <stdbool.h>
+#include <stdio.h>
 
+/*
+ * One record of the address base. The input is a ';'-separated line with
+ * ten fields, in the layout of Belo Horizonte's open address dataset:
+ *
+ *   id;street_id;street_type;street_name;number;neighborhood;region;zip;x;y
+ */
 typedef struct {
-  char * idend;
-  long id_logrado;
-  char * sigla_tipo;
-  char * nome_logra;
-  int numero_imo;
-  char * nome_bairr;
-  char * nome_regio;
-  int cep;
+  char *id;
+  long street_id;
+  char *street_type;
+  char *street_name;
+  int number;
+  char *neighborhood;
+  char *region;
+  int zip;
   double x;
   double y;
   bool active;
-  addr_index index;
-  addr_ne ne;
-  addr_nw nw;
-  addr_se se;
-  addr_sw sw;
+} address_t, *Addr;
 
-}address_t, *Addr;
+/* Parses one record. Returns NULL if the line is malformed or out of memory.
+ * Fields may be of any length; the returned address owns all of its strings. */
+Addr addrParse(const char *line);
 
-Addr addrNew(char * inded,
- long id_logrado,
- char * sigla_tipo,
- char * nome_logra,
- int numero_imo,
- char * nome_bairr,
- char * nome_regio,
- int cep,
- double x,
- double y,
- addr_index index);
+void addrFree(Addr address);
 
-void printAddress(Addr address);
+void addrPrint(const address_t *address, FILE *out);
 
 #endif
